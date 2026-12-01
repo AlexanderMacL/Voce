@@ -26,7 +26,7 @@ public partial class App : Application
         {
             var log = Path.Combine(AppContext.BaseDirectory, "Data", "error.log");
             Directory.CreateDirectory(Path.GetDirectoryName(log)!);
-            File.AppendAllText(log, $"[{DateTime.Now:s}] {e.Exception}\n\n");
+            File.AppendAllText(log, $"[{DateTime.Now:s}] {e.Message}\n{e.Exception}\n\n");
         }
         catch { /* never throw from the crash handler */ }
     }

@@ -28,6 +28,21 @@ jobs:
           /p:PublishDir=${{ github.workspace }}\publish\Voce\
           /v:minimal /nologo
 
+      - name: Smoke test - launch the app and check it stays up
+        shell: pwsh
+        run: |
+          $dir = "publish\Voce"
+          Get-ChildItem $dir -Filter *.pri | ForEach-Object { "{0}  {1:N0} bytes" -f $_.Name, $_.Length }
+          $p = Start-Process "$dir\Voce.exe" -WorkingDirectory $dir -PassThru
+          Start-Sleep -Seconds 25
+          $log = "$dir\Data\error.log"
+          $failed = $false
+          if (Test-Path $log) { Write-Host "error.log:"; Get-Content $log; $failed = $true }
+          if ($p.HasExited) { Write-Host "Voce.exe exited early with code $($p.ExitCode)"; $failed = $true }
+          else { Stop-Process -Id $p.Id -Force }
+          if ($failed) { exit 1 }
+          Write-Host "App started and stayed running."
+
       - name: Upload portable folder
         uses: actions/upload-artifact@v4
         with:
