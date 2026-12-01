@@ -21,11 +21,13 @@ jobs:
         run: dotnet test tests/Voce.Core.Tests/Voce.Core.Tests.csproj -c Release
 
       # Full MSBuild is used for the WinUI app: the XAML compiler fails silently under the dotnet CLI.
-      - name: Publish portable app (win-x64)
+      # The self-contained Build output is used as the portable folder, because /t:Publish omits the
+      # app's resources.pri (its compiled XAML), which makes the main window fail to load.
+      - name: Build portable app (win-x64)
         run: >
-          msbuild src/Voce.App/Voce.App.csproj /restore /t:Publish
+          msbuild src/Voce.App/Voce.App.csproj /restore /t:Build
           /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64
-          /p:PublishDir=${{ github.workspace }}\publish\Voce\
+          /p:OutDir=${{ github.workspace }}\publish\Voce\
           /v:minimal /nologo
 
       - name: Smoke test - launch the app and check it stays up

@@ -21,11 +21,11 @@ Keep the folder somewhere you can write to (not `C:\Program Files`).
 
 Requires the .NET 8 SDK and Visual Studio (or Build Tools) with the *Windows application development* workload.
 Use MSBuild for the app — the WinUI XAML compiler fails silently under `dotnet build`/`dotnet publish`.
-Run from a *Developer PowerShell*:
+Run from a *Developer PowerShell* (use the Build output, not `/t:Publish`, which leaves out `resources.pri`):
 
 ```
 dotnet test tests/Voce.Core.Tests
-msbuild src/Voce.App/Voce.App.csproj /restore /t:Publish /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /p:PublishDir=publish\Voce\
+msbuild src/Voce.App/Voce.App.csproj /restore /t:Build /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /p:OutDir=publish\Voce\
 ```
 
 Or open `Voce.sln` in Visual Studio, set the platform to x64 and run `Voce.App`.
