@@ -17,7 +17,8 @@ public sealed class Profile
     public string AccountName { get; set; } = "";
     public string SortCode { get; set; } = "";
     public string AccountNumber { get; set; } = "";
-    public int PaymentTermsDays { get; set; } = 30;
+    /// <summary>Days until payment is due; null means no payment terms (no due date).</summary>
+    public int? PaymentTermsDays { get; set; } = 30;
     public string FirstLineTemplate { get; set; } = DefaultFirstLineTemplate;
     public bool IsDefault { get; set; }
 

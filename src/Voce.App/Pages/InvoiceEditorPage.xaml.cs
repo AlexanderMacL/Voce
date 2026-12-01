@@ -16,9 +16,9 @@ public sealed partial class InvoiceEditorPage : Page
     private List<Employer> _employers = new();
 
     private bool _loading;
-    /// <summary>Once the user edits a line, changing employer/event no longer rewrites the first line.</summary>
+    /// <summary>Once the user edits a line's text or fee, changing employer/event no longer rewrites the first line.</summary>
     private bool _linesTouched;
-    /// <summary>Once the user picks a due date, it is no longer derived from the invoice date.</summary>
+    /// <summary>Once the user sets the due date themselves, it is no longer derived from the profile's terms.</summary>
     private bool _dueTouched;
 
     public InvoiceEditorPage()
@@ -55,8 +55,8 @@ public sealed partial class InvoiceEditorPage : Page
         TitleText.Text = "New invoice";
         ProfileCombo.SelectedItem = _profiles.FirstOrDefault(p => p.IsDefault) ?? _profiles.FirstOrDefault();
         IssueDatePicker.Date = Ui.ToOffset(Ui.Today);
-        DueDatePicker.Date = Ui.ToOffset(Ui.Today.AddDays(SelectedProfile?.PaymentTermsDays ?? 30));
         _linesTouched = _dueTouched = false;
+        ApplyDueFromProfile();
         ApplyLineTemplate();
     }
 
@@ -70,14 +70,15 @@ public sealed partial class InvoiceEditorPage : Page
         EmployerCombo.SelectedItem = _employers.FirstOrDefault(x => x.Id == inv.EmployerId);
         EventCombo.ItemsSource = SelectedEmployer?.Events.Where(ev => !ev.IsArchived).ToList();
         IssueDatePicker.Date = Ui.ToOffset(inv.IssueDate);
-        DueDatePicker.Date = Ui.ToOffset(inv.DueDate);
-        EventDatePicker.Date = Ui.ToOffset(inv.EventDate);
+        HasDueDateCheck.IsChecked = inv.DueDate is not null;
+        DueDatePicker.Date = Ui.ToOffset(inv.DueDate ?? inv.IssueDate.AddDays(30));
+        DueDatePicker.IsEnabled = inv.DueDate is not null;
         BillToNameBox.Text = inv.BillToName;
         BillToAddressBox.Text = inv.BillToAddress;
         NotesBox.Text = inv.Notes;
         _lines.Clear();
         foreach (var l in inv.Lines)
-            _lines.Add(new LineItem { Description = Ui.TabsToBars(l.Description), Fee = Ui.FromMoney(l.Fee) });
+            _lines.Add(new LineItem { Date = Ui.ToOffset(l.Date), Description = Ui.TabsToBars(l.Description), Fee = Ui.FromMoney(l.Fee) });
         _linesTouched = _dueTouched = true;
     }
 
@@ -86,7 +87,7 @@ public sealed partial class InvoiceEditorPage : Page
     private void Profile_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        RecalculateDue();
+        ApplyDueFromProfile();
         if (!_linesTouched) ApplyLineTemplate();
     }
 
@@ -112,14 +113,15 @@ public sealed partial class InvoiceEditorPage : Page
         if (!_loading && !_linesTouched) ApplyLineTemplate();
     }
 
-    private void EventDate_Changed(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
-    {
-        if (!_loading && !_linesTouched) ApplyLineTemplate();
-    }
-
     private void IssueDate_Changed(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
     {
-        if (!_loading) RecalculateDue();
+        if (!_loading) ApplyDueFromProfile();
+    }
+
+    private void HasDueDate_Toggled(object sender, RoutedEventArgs e)
+    {
+        DueDatePicker.IsEnabled = HasDueDateCheck.IsChecked == true;
+        if (!_loading) _dueTouched = true;
     }
 
     private void DueDate_Changed(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
@@ -127,28 +129,42 @@ public sealed partial class InvoiceEditorPage : Page
         if (!_loading) _dueTouched = true;
     }
 
-    private void RecalculateDue()
+    /// <summary>Sets the due date from the profile's payment terms (none if the profile has no terms).</summary>
+    private void ApplyDueFromProfile()
     {
         if (_dueTouched) return;
         var issue = Ui.ToDateOnly(IssueDatePicker.Date) ?? Ui.Today;
+        var due = InvoiceService.DueDateFor(issue, SelectedProfile);
         _loading = true;
-        DueDatePicker.Date = Ui.ToOffset(issue.AddDays(SelectedProfile?.PaymentTermsDays ?? 30));
+        HasDueDateCheck.IsChecked = due is not null;
+        DueDatePicker.IsEnabled = due is not null;
+        DueDatePicker.Date = Ui.ToOffset(due ?? issue.AddDays(30));
         _loading = false;
     }
 
-    /// <summary>Rebuilds the first line from the selected profile's template.</summary>
+    /// <summary>Rebuilds the first line from the selected profile's template, keeping its date.</summary>
     private void ApplyLineTemplate()
     {
         var profile = SelectedProfile;
+        var date = _lines.Count > 0 ? _lines[0].Date : null;
         var line = LineTemplate.Expand(profile?.FirstLineTemplate ?? Profile.DefaultFirstLineTemplate,
-            profile, SelectedEmployer, SelectedEvent, Ui.ToDateOnly(EventDatePicker.Date));
-        var item = new LineItem { Description = Ui.TabsToBars(line.Description), Fee = Ui.FromMoney(line.Fee) };
+            profile, SelectedEmployer, SelectedEvent, Ui.ToDateOnly(date));
+        var item = new LineItem { Date = date, Description = Ui.TabsToBars(line.Description), Fee = Ui.FromMoney(line.Fee) };
         if (_lines.Count == 0) _lines.Add(item);
         else _lines[0] = item;
         UpdateTotal();
     }
 
     // ---------- lines ----------
+
+    private void LineDate_Changed(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
+    {
+        if (sender.DataContext is not LineItem item || item.Date == sender.Date) return;
+        item.Date = sender.Date;
+        // The template may use {DATE}; refresh the first line while it is still untouched.
+        if (!_linesTouched && _lines.Count > 0 && ReferenceEquals(_lines[0], item))
+            DispatcherQueue.TryEnqueue(ApplyLineTemplate);
+    }
 
     private void LineText_Changed(object sender, TextChangedEventArgs e)
     {
@@ -190,6 +206,14 @@ public sealed partial class InvoiceEditorPage : Page
         _linesTouched = true;
     }
 
+    private void RepeatLine_Click(object sender, RoutedEventArgs e)
+    {
+        var last = _lines.LastOrDefault();
+        _lines.Add(new LineItem { Description = last?.Description ?? "", Fee = last?.Fee ?? double.NaN });
+        _linesTouched = true;
+        UpdateTotal();
+    }
+
     private void ResetFirstLine_Click(object sender, RoutedEventArgs e) => ApplyLineTemplate();
 
     private void UpdateTotal()
@@ -214,8 +238,8 @@ public sealed partial class InvoiceEditorPage : Page
             return;
         }
         var lines = _lines
-            .Select(l => new InvoiceLine { Description = Ui.BarsToTabs(l.Description).Trim(), Fee = Ui.ToMoney(l.Fee) })
-            .Where(l => l.Description.Length > 0 || l.Fee is not null)
+            .Select(l => new InvoiceLine { Date = Ui.ToDateOnly(l.Date), Description = Ui.BarsToTabs(l.Description).Trim(), Fee = Ui.ToMoney(l.Fee) })
+            .Where(l => l.Description.Length > 0 || l.Fee is not null || l.Date is not null)
             .ToList();
         if (lines.Count == 0)
         {
@@ -225,13 +249,12 @@ public sealed partial class InvoiceEditorPage : Page
 
         var inv = _existing ?? new Invoice();
         inv.IssueDate = Ui.ToDateOnly(IssueDatePicker.Date) ?? Ui.Today;
-        inv.DueDate = Ui.ToDateOnly(DueDatePicker.Date) ?? inv.IssueDate.AddDays(profile?.PaymentTermsDays ?? 30);
-        inv.EventDate = Ui.ToDateOnly(EventDatePicker.Date);
+        inv.DueDate = HasDueDateCheck.IsChecked == true ? Ui.ToDateOnly(DueDatePicker.Date) : null;
         if (profile is not null) inv.SnapshotProfile(profile); // otherwise keep the stored snapshot
         inv.EmployerId = SelectedEmployer?.Id;
         inv.BillToName = BillToNameBox.Text.Trim();
-        inv.BillToAddress = BillToAddressBox.Text.Trim();
-        inv.Notes = NotesBox.Text.Trim();
+        inv.BillToAddress = TextUtil.NormalizeNewlines(BillToAddressBox.Text).Trim();
+        inv.Notes = TextUtil.NormalizeNewlines(NotesBox.Text).Trim();
         inv.Lines = lines;
 
         try

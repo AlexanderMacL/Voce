@@ -48,7 +48,7 @@ public sealed partial class ProfilesPage : Page
             Email = template?.Email ?? "",
             Phone = template?.Phone ?? "",
             Utr = template?.Utr ?? "",
-            PaymentTermsDays = template?.PaymentTermsDays ?? 30,
+            PaymentTermsDays = template is null ? 30 : template.PaymentTermsDays,
             FirstLineTemplate = template?.FirstLineTemplate ?? Profile.DefaultFirstLineTemplate,
         });
         LabelBox.Focus(FocusState.Programmatic);
@@ -71,7 +71,7 @@ public sealed partial class ProfilesPage : Page
         BankNameBox.Text = p.BankName;
         SortCodeBox.Text = p.SortCode;
         AccountNumberBox.Text = p.AccountNumber;
-        TermsBox.Value = p.PaymentTermsDays;
+        TermsBox.Value = p.PaymentTermsDays is { } days ? days : double.NaN;
         TemplateBox.Text = Ui.TabsToBars(p.FirstLineTemplate);
         DeleteButton.IsEnabled = p.Id != 0;
     }
@@ -88,7 +88,7 @@ public sealed partial class ProfilesPage : Page
         _current.IsDefault = DefaultCheck.IsChecked == true;
         _current.SingerName = SingerNameBox.Text.Trim();
         _current.VoicePart = VoicePartBox.Text.Trim();
-        _current.Address = AddressBox.Text.Trim();
+        _current.Address = TextUtil.NormalizeNewlines(AddressBox.Text).Trim();
         _current.Email = EmailBox.Text.Trim();
         _current.Phone = PhoneBox.Text.Trim();
         _current.Utr = UtrBox.Text.Trim();
@@ -96,7 +96,7 @@ public sealed partial class ProfilesPage : Page
         _current.BankName = BankNameBox.Text.Trim();
         _current.SortCode = SortCodeBox.Text.Trim();
         _current.AccountNumber = AccountNumberBox.Text.Trim();
-        _current.PaymentTermsDays = double.IsNaN(TermsBox.Value) ? 30 : (int)TermsBox.Value;
+        _current.PaymentTermsDays = double.IsNaN(TermsBox.Value) ? null : (int)TermsBox.Value;
         _current.FirstLineTemplate = string.IsNullOrWhiteSpace(TemplateBox.Text)
             ? Profile.DefaultFirstLineTemplate
             : Ui.BarsToTabs(TemplateBox.Text);

@@ -1,6 +1,7 @@
-PRAGMA foreign_keys = ON;
+-- Voce database schema, version 2 (PRAGMA user_version). Used for brand-new databases only;
+-- older databases are upgraded by Data/Migrations.cs.
 
-CREATE TABLE IF NOT EXISTS profiles (
+CREATE TABLE profiles (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     label               TEXT    NOT NULL,
     singer_name         TEXT    NOT NULL DEFAULT '',
@@ -13,12 +14,12 @@ CREATE TABLE IF NOT EXISTS profiles (
     account_name        TEXT    NOT NULL DEFAULT '',
     sort_code           TEXT    NOT NULL DEFAULT '',
     account_number      TEXT    NOT NULL DEFAULT '',
-    payment_terms_days  INTEGER NOT NULL DEFAULT 30,
+    payment_terms_days  INTEGER NULL     DEFAULT 30,      -- NULL: no payment terms / due date
     first_line_template TEXT    NOT NULL DEFAULT '{NAME}	{VOICE}	{FEE}',
     is_default          INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS employers (
+CREATE TABLE employers (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     name         TEXT    NOT NULL,
     contact_name TEXT    NOT NULL DEFAULT '',
@@ -28,7 +29,7 @@ CREATE TABLE IF NOT EXISTS employers (
     is_archived  INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS events (
+CREATE TABLE events (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     employer_id       INTEGER NOT NULL REFERENCES employers(id) ON DELETE CASCADE,
     name              TEXT    NOT NULL,
@@ -36,12 +37,11 @@ CREATE TABLE IF NOT EXISTS events (
     is_archived       INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS invoices (
+CREATE TABLE invoices (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     number              TEXT    NOT NULL UNIQUE,
     issue_date          TEXT    NOT NULL,
-    due_date            TEXT    NOT NULL,
-    event_date          TEXT    NULL,
+    due_date            TEXT    NULL,
     employer_id         INTEGER NULL REFERENCES employers(id) ON DELETE SET NULL,
     profile_id          INTEGER NULL REFERENCES profiles(id) ON DELETE SET NULL,
     bill_to_name        TEXT    NOT NULL DEFAULT '',
@@ -63,22 +63,27 @@ CREATE TABLE IF NOT EXISTS invoices (
     updated_at          TEXT    NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS ix_invoices_issue_date ON invoices(issue_date);
+CREATE INDEX ix_invoices_issue_date ON invoices(issue_date);
 
-CREATE TABLE IF NOT EXISTS invoice_lines (
+CREATE TABLE invoice_lines (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     invoice_id  INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
     position    INTEGER NOT NULL,
+    line_date   TEXT    NULL,
     description TEXT    NOT NULL DEFAULT '',
     fee_pence   INTEGER NULL
 );
 
-CREATE TABLE IF NOT EXISTS number_sequences (
-    date       TEXT    PRIMARY KEY,
+-- One row per numbering scope (the number pattern rendered with its counter replaced by '#',
+-- e.g. '2026-11-17-#' for a per-day counter). Guarantees deleted numbers are never reused.
+CREATE TABLE number_sequences (
+    scope      TEXT    PRIMARY KEY,
     last_value INTEGER NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS settings (
+CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+PRAGMA user_version = 2;

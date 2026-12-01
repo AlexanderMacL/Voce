@@ -76,7 +76,7 @@ public sealed partial class DashboardPage : Page
         OutstandingText.Text = Money.Format(s.Outstanding);
         OverdueText.Text = s.OverdueCount > 0 ? $"{s.OverdueCount} overdue ({Money.Format(s.Overdue)})" : "";
 
-        var unpaid = AppServices.Invoices.Invoices.GetAll().Where(i => !i.IsPaid).OrderBy(i => i.DueDate).ToList();
+        var unpaid = AppServices.Invoices.Invoices.GetAll().Where(i => !i.IsPaid).OrderBy(i => i.DueDate ?? i.IssueDate).ToList();
         UnpaidList.ItemsSource = unpaid.Select(i => new InvoiceRow(i)).ToList();
         NoUnpaidText.Visibility = unpaid.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }

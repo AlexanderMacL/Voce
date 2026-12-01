@@ -15,7 +15,15 @@
             <NavigationViewItem Content="New invoice" Tag="new" Icon="Add" />
             <NavigationViewItem Content="Employers" Tag="employers" Icon="People" />
             <NavigationViewItem Content="My details" Tag="profiles" Icon="Contact" />
+            <NavigationViewItem Content="Invoice layout" Tag="layout" Icon="FontColor" />
         </NavigationView.MenuItems>
-        <Frame x:Name="ContentFrame" Padding="32,24,32,24" Navigated="ContentFrame_Navigated" />
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <InfoBar x:Name="UpgradeInfo" Title="Your data was upgraded" Severity="Informational" IsOpen="False" Margin="32,16,32,0" />
+            <Frame x:Name="ContentFrame" Grid.Row="1" Padding="32,24,32,24" Navigated="ContentFrame_Navigated" />
+        </Grid>
     </NavigationView>
 </Window>

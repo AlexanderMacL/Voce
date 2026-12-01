@@ -5,8 +5,8 @@ public sealed class Invoice
     public long Id { get; set; }
     public string Number { get; set; } = "";
     public DateOnly IssueDate { get; set; }
-    public DateOnly DueDate { get; set; }
-    public DateOnly? EventDate { get; set; }
+    /// <summary>Null when the invoice has no payment terms.</summary>
+    public DateOnly? DueDate { get; set; }
 
     public long? EmployerId { get; set; }
     public long? ProfileId { get; set; }
@@ -37,12 +37,12 @@ public sealed class Invoice
 
     public decimal Total => Lines.Sum(l => l.Fee ?? 0m);
     public bool IsPaid => PaidDate is not null;
-    public bool IsOverdue(DateOnly today) => !IsPaid && DueDate < today;
+    public bool IsOverdue(DateOnly today) => !IsPaid && DueDate is { } due && due < today;
 
     // Convenience text for list displays.
     public string TotalText => Money.Format(Total);
     public string IssueDateText => IssueDate.ToString("dd/MM/yyyy");
-    public string DueDateText => DueDate.ToString("dd/MM/yyyy");
+    public string DueDateText => DueDate?.ToString("dd/MM/yyyy") ?? "";
     public string StatusText => PaidDate is { } p ? $"Paid {p:dd/MM/yyyy}" : "Unpaid";
 
     /// <summary>Copies the bill-to fields from an employer.</summary>
@@ -50,7 +50,7 @@ public sealed class Invoice
     {
         EmployerId = employer.Id;
         BillToName = employer.Name;
-        BillToAddress = employer.Address;
+        BillToAddress = TextUtil.NormalizeNewlines(employer.Address);
     }
 
     /// <summary>Copies the user's details from a profile.</summary>
@@ -59,7 +59,7 @@ public sealed class Invoice
         ProfileId = p.Id;
         FromSingerName = p.SingerName;
         FromVoicePart = p.VoicePart;
-        FromAddress = p.Address;
+        FromAddress = TextUtil.NormalizeNewlines(p.Address);
         FromEmail = p.Email;
         FromPhone = p.Phone;
         FromUtr = p.Utr;
@@ -73,6 +73,8 @@ public sealed class Invoice
 public sealed class InvoiceLine
 {
     public long Id { get; set; }
+    /// <summary>Optional date of the engagement this line is for.</summary>
+    public DateOnly? Date { get; set; }
     public string Description { get; set; } = "";
     /// <summary>Null means the fee column is left blank.</summary>
     public decimal? Fee { get; set; }

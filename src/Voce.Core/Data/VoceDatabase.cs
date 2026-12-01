@@ -31,19 +31,48 @@ public sealed class VoceDatabase
     }
 
     /// <summary>
-    /// Creates the file and tables if needed. Returns true when the database was brand new
-    /// (no profiles, employers or invoices), in which case <paramref name="seed"/> placeholder data is added.
+    /// Creates the file and tables if needed, or upgrades an older database (after taking a backup in
+    /// Data\backups). Returns true when the database was brand new, in which case placeholder data is
+    /// added if <paramref name="seed"/> is set.
     /// </summary>
     public bool Initialize(bool seed = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        using var c = Open();
-        c.Execute(ReadSchema());
+        int version;
+        using (var c = Open())
+        {
+            version = Migrations.DetectVersion(c);
+            if (version == 0)
+                c.Execute(ReadSchema());
+        }
 
-        var isEmpty = c.Scalar<long>("SELECT (SELECT COUNT(*) FROM profiles) + (SELECT COUNT(*) FROM employers) + (SELECT COUNT(*) FROM invoices)") == 0;
-        if (isEmpty && seed)
+        if (version is > 0 and < Migrations.LatestVersion)
+        {
+            LastBackupPath = BackupBeforeMigration(version);
+            using var c = Open();
+            Migrations.Apply(c, version);
+        }
+        else if (version > Migrations.LatestVersion)
+        {
+            using var c = Open();
+            Migrations.Apply(c, version); // throws a clear "newer version" error
+        }
+
+        if (version == 0 && seed)
             PlaceholderData.Seed(this);
-        return isEmpty;
+        return version == 0;
+    }
+
+    /// <summary>The backup written before the most recent upgrade, if any (shown to the user).</summary>
+    public string? LastBackupPath { get; private set; }
+
+    private string BackupBeforeMigration(int fromVersion)
+    {
+        var dir = Path.Combine(Path.GetDirectoryName(FilePath)!, "backups");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, $"voce-v{fromVersion}-before-upgrade-{DateTime.Now:yyyyMMdd-HHmmss}.db");
+        BackupTo(path);
+        return path;
     }
 
     public static string ReadSchema()

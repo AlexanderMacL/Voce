@@ -53,7 +53,7 @@ public sealed class InvoiceService(VoceDatabase db)
             TryDelete(old);
         }
 
-        InvoicePdfGenerator.Generate(inv, path);
+        InvoicePdfGenerator.Generate(inv, path, Settings.Layout);
         inv.PdfPath = path;
         Invoices.SetPdfPath(inv.Id, path);
         return path;
@@ -80,15 +80,23 @@ public sealed class InvoiceService(VoceDatabase db)
     }
 
     /// <summary>Builds a fresh, unsaved invoice for the given profile/employer/event using the first-line template.</summary>
-    public static Invoice NewDraft(Profile? profile, Employer? employer, EventType? ev, DateOnly issueDate, DateOnly? eventDate)
+    public static Invoice NewDraft(Profile? profile, Employer? employer, EventType? ev, DateOnly issueDate, DateOnly? lineDate)
     {
-        var inv = new Invoice { IssueDate = issueDate, EventDate = eventDate };
+        var inv = new Invoice { IssueDate = issueDate };
         if (profile is not null) inv.SnapshotProfile(profile);
         if (employer is not null) inv.SnapshotEmployer(employer);
-        inv.DueDate = issueDate.AddDays(profile?.PaymentTermsDays ?? 30);
-        inv.Lines.Add(LineTemplate.Expand(profile?.FirstLineTemplate ?? Profile.DefaultFirstLineTemplate, profile, employer, ev, eventDate));
+        inv.DueDate = DueDateFor(issueDate, profile);
+        var line = LineTemplate.Expand(profile?.FirstLineTemplate ?? Profile.DefaultFirstLineTemplate, profile, employer, ev, lineDate);
+        line.Date = lineDate;
+        inv.Lines.Add(line);
         return inv;
     }
+
+    /// <summary>Issue date plus the profile's payment terms, or null when the profile has none.</summary>
+    public static DateOnly? DueDateFor(DateOnly issueDate, Profile? profile) =>
+        profile is null ? issueDate.AddDays(30)
+        : profile.PaymentTermsDays is { } days ? issueDate.AddDays(days)
+        : null;
 
     private static void TryDelete(string path)
     {

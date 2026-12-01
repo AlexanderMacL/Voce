@@ -27,8 +27,8 @@ public sealed class EmployerRepository(VoceDatabase db)
         using var tx = c.BeginTransaction();
         var args = new (string, object?)[]
         {
-            ("$id", e.Id), ("$name", e.Name), ("$contact", e.ContactName), ("$address", e.Address),
-            ("$email", e.Email), ("$notes", e.Notes), ("$arch", e.IsArchived ? 1 : 0),
+            ("$id", e.Id), ("$name", e.Name), ("$contact", e.ContactName), ("$address", TextUtil.NormalizeNewlines(e.Address)),
+            ("$email", e.Email), ("$notes", TextUtil.NormalizeNewlines(e.Notes)), ("$arch", e.IsArchived ? 1 : 0),
         };
         if (e.Id == 0)
             e.Id = c.Insert("INSERT INTO employers (name, contact_name, address, email, notes, is_archived) VALUES ($name, $contact, $address, $email, $notes, $arch)", args);

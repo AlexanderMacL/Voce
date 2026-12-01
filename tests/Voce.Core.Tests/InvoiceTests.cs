@@ -132,10 +132,10 @@ public class InvoiceTests
         {
             Number = "2026-11-17-001", IssueDate = new DateOnly(2026, 11, 17), DueDate = new DateOnly(2026, 12, 17),
             BillToName = "Church A, Exampletown", FromSingerName = "Jane",
-            Lines = { new InvoiceLine { Description = "Jane\tSoprano", Fee = 86m } },
+            Lines = { new InvoiceLine { Date = new DateOnly(2026, 11, 15), Description = "Jane\tSoprano", Fee = 86m } },
         };
         var lines = InvoiceCsvExporter.ToCsv([inv]).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.StartsWith("Invoice number,Issue date", lines[0]);
-        Assert.Equal("2026-11-17-001,2026-11-17,2026-12-17,,\"Church A, Exampletown\",Jane Soprano,86.00,Unpaid,,Jane", lines[1]);
+        Assert.Equal("2026-11-17-001,2026-11-17,2026-12-17,2026-11-15,\"Church A, Exampletown\",Jane Soprano,86.00,Unpaid,,Jane", lines[1]);
     }
 }

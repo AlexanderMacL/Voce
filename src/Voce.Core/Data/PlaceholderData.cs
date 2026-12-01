@@ -35,7 +35,7 @@ public static class PlaceholderData
             AccountName = "J Placeholder",
             SortCode = "11-11-11",
             AccountNumber = "87654321",
-            PaymentTermsDays = 14,
+            PaymentTermsDays = null, // no due date on invoices using these details
         });
 
         var employers = new EmployerRepository(db);
@@ -73,7 +73,8 @@ public static class PlaceholderData
         invoices.Insert(paid);
 
         var unpaid = Services.InvoiceService.NewDraft(main, society, society.Events[0], today.AddDays(-3), today.AddDays(-4));
-        unpaid.Lines.Add(new InvoiceLine { Description = "Rehearsal", Fee = 40m });
+        unpaid.Lines.Add(new InvoiceLine { Date = today.AddDays(-11), Description = "Rehearsal", Fee = 40m });
+        unpaid.Lines.Add(new InvoiceLine { Date = today.AddDays(-6), Description = "Rehearsal", Fee = 40m });
         unpaid.Lines.Add(new InvoiceLine { Description = "Travel expenses", Fee = 12.50m });
         invoices.Insert(unpaid);
     }

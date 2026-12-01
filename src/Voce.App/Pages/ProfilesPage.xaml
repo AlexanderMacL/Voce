@@ -54,7 +54,7 @@
                 </Grid>
 
                 <TextBlock Text="Invoice defaults" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,0" />
-                <NumberBox x:Name="TermsBox" Header="Payment terms (days)" Minimum="0" Maximum="365" SpinButtonPlacementMode="Inline" Width="200" HorizontalAlignment="Left" />
+                <NumberBox x:Name="TermsBox" Header="Payment terms in days (leave blank for no due date)" PlaceholderText="No due date" Minimum="0" Maximum="365" SpinButtonPlacementMode="Inline" Width="320" HorizontalAlignment="Left" />
                 <TextBox x:Name="TemplateBox" Header="Default first line" />
                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap">
                     Use | to separate columns. Placeholders: {NAME} your name, {VOICE} voice part, {EMPLOYER}, {EVENT}, {DATE} event date,

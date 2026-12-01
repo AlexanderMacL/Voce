@@ -30,7 +30,7 @@ public sealed class ProfileRepository(VoceDatabase db)
         var args = new (string, object?)[]
         {
             ("$id", p.Id), ("$label", p.Label), ("$singer", p.SingerName), ("$voice", p.VoicePart),
-            ("$address", p.Address), ("$email", p.Email), ("$phone", p.Phone), ("$utr", p.Utr),
+            ("$address", TextUtil.NormalizeNewlines(p.Address)), ("$email", p.Email), ("$phone", p.Phone), ("$utr", p.Utr),
             ("$bank", p.BankName), ("$acname", p.AccountName), ("$sort", p.SortCode), ("$acno", p.AccountNumber),
             ("$terms", p.PaymentTermsDays), ("$tpl", p.FirstLineTemplate), ("$def", p.IsDefault ? 1 : 0),
         };
@@ -92,7 +92,7 @@ public sealed class ProfileRepository(VoceDatabase db)
         AccountName = r.Str("account_name"),
         SortCode = r.Str("sort_code"),
         AccountNumber = r.Str("account_number"),
-        PaymentTermsDays = (int)r.Long("payment_terms_days"),
+        PaymentTermsDays = r.NLong("payment_terms_days") is { } t ? (int)t : null,
         FirstLineTemplate = r.Str("first_line_template"),
         IsDefault = r.Bool("is_default"),
     };

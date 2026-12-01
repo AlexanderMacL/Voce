@@ -20,6 +20,14 @@ jobs:
       - name: Test core library
         run: dotnet test tests/Voce.Core.Tests/Voce.Core.Tests.csproj -c Release
 
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/Voce.App/Voce.App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          "value=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v"
+
       # Full MSBuild is used for the WinUI app: the XAML compiler fails silently under the dotnet CLI.
       # The self-contained Build output is used as the portable folder, because /t:Publish omits the
       # app's resources.pri (its compiled XAML), which makes the main window fail to load.
@@ -30,23 +38,54 @@ jobs:
           /p:OutDir=${{ github.workspace }}\publish\Voce\
           /v:minimal /nologo
 
-      - name: Smoke test - launch the app and check it stays up
+      - name: Smoke test - portable app starts (on a copy, so no Data folder ships)
         shell: pwsh
         run: |
-          $dir = "publish\Voce"
-          Get-ChildItem $dir -Filter *.pri | ForEach-Object { "{0}  {1:N0} bytes" -f $_.Name, $_.Length }
-          $p = Start-Process "$dir\Voce.exe" -WorkingDirectory $dir -PassThru
-          Start-Sleep -Seconds 25
-          $log = "$dir\Data\error.log"
-          $failed = $false
-          if (Test-Path $log) { Write-Host "error.log:"; Get-Content $log; $failed = $true }
-          if ($p.HasExited) { Write-Host "Voce.exe exited early with code $($p.ExitCode)"; $failed = $true }
-          else { Stop-Process -Id $p.Id -Force }
-          if ($failed) { exit 1 }
-          Write-Host "App started and stayed running."
+          Copy-Item publish\Voce smoke\Voce -Recurse
+          ./.github/scripts/Test-Launch.ps1 -Exe smoke\Voce\Voce.exe
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DAppVersion=${{ steps.version.outputs.value }}" "/DSourceDir=${{ github.workspace }}\publish\Voce" installer\Voce.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem publish -Filter *.exe
+
+      - name: Installer test - fresh install, then upgrade over a version 1 database
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem publish -Filter VoceSetup-*.exe | Select-Object -First 1).FullName
+          $app = "$env:LOCALAPPDATA\Programs\Voce"
+
+          Write-Host "== Fresh install"
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          if (-not (Test-Path "$app\Voce.exe")) { throw "Voce.exe not installed" }
+          if (Test-Path "$app\Data") { throw "Installer must not ship a Data folder" }
+          ./.github/scripts/Test-Launch.ps1 -Exe "$app\Voce.exe"
+          if (-not (Test-Path "$app\Data\voce.db")) { throw "No database created on first start" }
+
+          Write-Host "== Upgrade over an existing version 1 database"
+          Copy-Item tests\Voce.Core.Tests\Fixtures\voce-v1.db "$app\Data\voce.db" -Force
+          Remove-Item "$app\Data\backups" -Recurse -ErrorAction SilentlyContinue
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $before = (Get-FileHash "$app\Data\voce.db").Hash
+          if ($before -ne (Get-FileHash tests\Voce.Core.Tests\Fixtures\voce-v1.db).Hash) { throw "Installer replaced the existing database" }
+          ./.github/scripts/Test-Launch.ps1 -Exe "$app\Voce.exe"
+          $backups = Get-ChildItem "$app\Data\backups" -Filter "voce-v1-*.db" -ErrorAction SilentlyContinue
+          if (-not $backups) { throw "No pre-upgrade backup was taken, so the database was not migrated" }
+          if ((Get-FileHash "$app\Data\voce.db").Hash -eq $before) { throw "Database was not upgraded" }
+          Write-Host "Upgrade OK; backup: $($backups[0].Name)"
 
       - name: Upload portable folder
         uses: actions/upload-artifact@v4
         with:
-          name: Voce-win-x64
+          name: Voce-win-x64-portable
           path: publish/Voce
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Voce-setup
+          path: publish/VoceSetup-*.exe

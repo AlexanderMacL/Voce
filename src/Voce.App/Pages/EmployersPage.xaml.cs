@@ -104,9 +104,9 @@ public sealed partial class EmployersPage : Page
         }
         _current.Name = NameBox.Text.Trim();
         _current.ContactName = ContactBox.Text.Trim();
-        _current.Address = AddressBox.Text.Trim();
+        _current.Address = TextUtil.NormalizeNewlines(AddressBox.Text).Trim();
         _current.Email = EmailBox.Text.Trim();
-        _current.Notes = NotesBox.Text.Trim();
+        _current.Notes = TextUtil.NormalizeNewlines(NotesBox.Text).Trim();
         _current.IsArchived = ArchivedCheck.IsChecked == true;
         _current.Events = _events
             .Where(x => !string.IsNullOrWhiteSpace(x.Name))

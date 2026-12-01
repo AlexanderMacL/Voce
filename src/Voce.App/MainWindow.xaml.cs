@@ -15,6 +15,7 @@ public sealed partial class MainWindow : Window
         ["new"] = typeof(InvoiceEditorPage),
         ["employers"] = typeof(EmployersPage),
         ["profiles"] = typeof(ProfilesPage),
+        ["layout"] = typeof(LayoutPage),
     };
 
     private bool _syncingSelection;
@@ -26,6 +27,13 @@ public sealed partial class MainWindow : Window
         SystemBackdrop = new MicaBackdrop();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 860));
         Nav.SelectedItem = Nav.MenuItems[0];
+
+        if (AppServices.Database.LastBackupPath is { } backup)
+        {
+            UpgradeInfo.Message = "This version of Voce stores invoices in a newer format, so your database was updated. " +
+                                  $"A copy of the previous version was saved to {backup}.";
+            UpgradeInfo.IsOpen = true;
+        }
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

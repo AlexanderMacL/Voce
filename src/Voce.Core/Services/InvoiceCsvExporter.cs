@@ -8,7 +8,7 @@ public static class InvoiceCsvExporter
 {
     public static readonly string[] Headers =
     [
-        "Invoice number", "Issue date", "Due date", "Event date", "Employer", "Description", "Total (GBP)", "Status", "Paid date", "Profile name",
+        "Invoice number", "Issue date", "Due date", "Line dates", "Employer", "Description", "Total (GBP)", "Status", "Paid date", "Profile name",
     ];
 
     public static string ToCsv(IEnumerable<Invoice> invoices)
@@ -22,8 +22,8 @@ public static class InvoiceCsvExporter
             {
                 i.Number,
                 i.IssueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                i.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                i.EventDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                i.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                string.Join("; ", i.Lines.Where(l => l.Date is not null).Select(l => l.Date!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Distinct()),
                 i.BillToName,
                 description,
                 i.Total.ToString("0.00", CultureInfo.InvariantCulture),
